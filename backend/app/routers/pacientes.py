@@ -1,3 +1,4 @@
+# backend/app/routers/pacientes.py
 from fastapi import APIRouter, Depends, HTTPException, status
 from asyncpg import Connection
 
@@ -66,8 +67,10 @@ async def crear_paciente(
 ):
     async with conn.transaction():
         # Contexto para triggers de auditoría
-        await conn.execute(f"SET LOCAL app.current_user_id = '{current_user['sub']}'")
-        await conn.execute(f"SET LOCAL app.current_session_id = '{current_user['session_id']}'")
+        uid = int(current_user["sub"])
+        sid = int(current_user["session_id"])
+        await conn.execute(f"SET LOCAL app.current_user_id = '{uid}'")
+        await conn.execute(f"SET LOCAL app.current_session_id = '{sid}'")
 
         # Insertar Persona
         id_persona = await conn.fetchval(

@@ -55,3 +55,14 @@ SELECT
     (SELECT ID_Rol FROM Rol WHERE Nombre_Rol = 'admin'),
     ID_Permiso
 FROM Permiso;
+
+-- Catálogo CIE-10 mínimo (consultas referencian por FK; códigos en MAYÚSCULAS)
+INSERT INTO Catalogo_CIE10 (Codigo_CIE10, Descripcion_Enfermedad) VALUES
+    ('J00', 'Rinofaringitis aguda [resfriado común]'),
+    ('J06', 'Infección aguda de las vías respiratorias superiores de sitios múltiples y no especificados'),
+    ('I10', 'Hipertensión esencial [primaria]'),
+    ('E11', 'Diabetes mellitus tipo 2'),
+    ('R50', 'Fiebre de otro origen y de origen desconocido'),
+    ('K29', 'Gastritis y duodenitis'),
+    ('M54', 'Dorsalgia')
+ON CONFLICT (codigo_cie10) DO NOTHING;

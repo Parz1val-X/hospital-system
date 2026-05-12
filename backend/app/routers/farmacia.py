@@ -35,8 +35,10 @@ async def crear_receta(
     current_user: dict = Depends(require_roles("admin", "medico")),
 ):
     async with conn.transaction():
-        await conn.execute("SET LOCAL app.current_user_id = $1", int(current_user["sub"]))
-        await conn.execute("SET LOCAL app.current_session_id = $1", current_user["session_id"])
+        uid = int(current_user["sub"])
+        sid = int(current_user["session_id"])
+        await conn.execute(f"SET LOCAL app.current_user_id = '{uid}'")
+        await conn.execute(f"SET LOCAL app.current_session_id = '{sid}'")
 
         id_receta = await conn.fetchval(
             """
@@ -73,8 +75,10 @@ async def registrar_dispensacion(
     ])
     try:
         async with conn.transaction():
-            await conn.execute("SET LOCAL app.current_user_id = $1", int(current_user["sub"]))
-            await conn.execute("SET LOCAL app.current_session_id = $1", current_user["session_id"])
+            uid = int(current_user["sub"])
+            sid = int(current_user["session_id"])
+            await conn.execute(f"SET LOCAL app.current_user_id = '{uid}'")
+            await conn.execute(f"SET LOCAL app.current_session_id = '{sid}'")
 
             id_dispensacion = await conn.fetchval(
                 """

@@ -1,3 +1,4 @@
+# backend/app/routers/citas.py
 from fastapi import APIRouter, Depends, HTTPException, status
 from asyncpg import Connection, exceptions as pg_exc
 
@@ -34,8 +35,10 @@ async def crear_cita(
 ):
     try:
         async with conn.transaction():
-            await conn.execute("SET LOCAL app.current_user_id = $1", int(current_user["sub"]))
-            await conn.execute("SET LOCAL app.current_session_id = $1", current_user["session_id"])
+            uid = int(current_user["sub"])
+            sid = int(current_user["session_id"])
+            await conn.execute(f"SET LOCAL app.current_user_id = '{uid}'")
+            await conn.execute(f"SET LOCAL app.current_session_id = '{sid}'")
 
             id_cita = await conn.fetchval(
                 """
@@ -53,6 +56,8 @@ async def crear_cita(
         raise HTTPException(status_code=409, detail=str(e))
     except pg_exc.UniqueViolationError:
         raise HTTPException(status_code=409, detail="El médico ya tiene una cita en ese horario")
+    except pg_exc.ForeignKeyViolationError as e:
+        raise HTTPException(status_code=400, detail="Paciente o médico no encontrado en la base de datos")
 
 
 @router.patch("/{id_cita}/estado", response_model=dict)
@@ -63,8 +68,10 @@ async def actualizar_estado_cita(
     current_user: dict = Depends(require_roles("admin", "recepcionista", "medico")),
 ):
     async with conn.transaction():
-        await conn.execute("SET LOCAL app.current_user_id = $1", int(current_user["sub"]))
-        await conn.execute("SET LOCAL app.current_session_id = $1", current_user["session_id"])
+        uid = int(current_user["sub"])
+        sid = int(current_user["session_id"])
+        await conn.execute(f"SET LOCAL app.current_user_id = '{uid}'")
+        await conn.execute(f"SET LOCAL app.current_session_id = '{sid}'")
 
         result = await conn.execute(
             "UPDATE cita SET id_estado = $1 WHERE id_cita = $2",

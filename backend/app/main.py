@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager
 from app.db.database import init_db, close_db
 from app.routers import auth, pacientes, personal, citas, consultas, farmacia
 
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: inicializar pool de BD
@@ -35,7 +34,7 @@ app.add_middleware(
 # Registrar routers
 app.include_router(auth.router,       prefix="/auth",       tags=["Autenticación"])
 app.include_router(pacientes.router,  prefix="/pacientes",  tags=["Pacientes"])
-app.include_router(personal.router,   prefix="/personal",   tags=["Personal"])
+app.include_router(personal.router, prefix="/personal", tags=["Personal"])
 app.include_router(citas.router,      prefix="/citas",      tags=["Citas"])
 app.include_router(consultas.router,  prefix="/consultas",  tags=["Consultas"])
 app.include_router(farmacia.router,   prefix="/farmacia",   tags=["Farmacia"])

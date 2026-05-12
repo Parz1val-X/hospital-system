@@ -1,3 +1,4 @@
+# docker-compose.yml (raíz del monorepo) — versión final con los 3 servicios
 version: "3.9"
 
 services:
@@ -12,10 +13,6 @@ services:
       - "5432:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
-      - ./database/migrations:/docker-entrypoint-initdb.d/migrations:ro
-      - ./database/functions:/docker-entrypoint-initdb.d/functions:ro
-      - ./database/triggers:/docker-entrypoint-initdb.d/triggers:ro
-      - ./database/seeds:/docker-entrypoint-initdb.d/seeds:ro
 
   backend:
     build: ./backend
@@ -26,6 +23,14 @@ services:
       - ./backend/.env
     depends_on:
       - db
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
 
 volumes:
   pg_data:
