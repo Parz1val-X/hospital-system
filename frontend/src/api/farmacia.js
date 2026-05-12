@@ -8,3 +8,12 @@ export const crearReceta = (receta, detalle) =>
 
 export const registrarDispensacion = (data) =>
   api.post('/farmacia/dispensaciones', data)
+
+export const obtenerMedicamentos = () =>
+  api.get('/farmacia/medicamentos')
+
+export const crearMedicamento = (data) =>
+  api.post('/farmacia/medicamentos', data)
+
+export const crearLote = (data) =>
+  api.post('/farmacia/lotes', data)

@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional
-
+from datetime import date
 
 class RecetaCreate(BaseModel):
     id_consulta: int
@@ -33,3 +33,16 @@ class AlertaLoteResponse(BaseModel):
     fecha_caducidad: str
     dias_restantes: int
     cantidad_stock: int
+
+
+class MedicamentoCreate(BaseModel):
+    nombre_generico: str
+    concentracion: str
+    id_forma: int
+
+
+class LoteInventarioCreate(BaseModel):
+    id_medicamento: int
+    numero_lote: str
+    fecha_caducidad: date
+    cantidad_stock: int

@@ -5,7 +5,8 @@ from asyncpg import Connection, exceptions as pg_exc
 from app.db.database import get_conn
 from app.core.security import require_roles
 from app.schemas.farmacia import (
-    DispensacionCreate, AlertaLoteResponse, RecetaCreate, DetalleRecetaItem
+    DispensacionCreate, AlertaLoteResponse, RecetaCreate, DetalleRecetaItem,
+    MedicamentoCreate, LoteInventarioCreate
 )
 
 router = APIRouter()
@@ -25,6 +26,47 @@ async def alertas_caducidad(
         {**dict(r), "fecha_caducidad": str(r["fecha_caducidad"])}
         for r in rows
     ]
+
+
+@router.get("/medicamentos")
+async def obtener_medicamentos(
+    conn: Connection = Depends(get_conn),
+    _: dict = Depends(require_roles("admin", "farmaceutico", "medico")),
+):
+    rows = await conn.fetch("SELECT id_medicamento, nombre_generico, concentracion, id_forma FROM Medicamento ORDER BY nombre_generico")
+    return [dict(r) for r in rows]
+
+
+@router.post("/medicamentos", status_code=201)
+async def crear_medicamento(
+    data: MedicamentoCreate,
+    conn: Connection = Depends(get_conn),
+    _: dict = Depends(require_roles("admin", "farmaceutico")),
+):
+    try:
+        id_med = await conn.fetchval(
+            "INSERT INTO Medicamento (nombre_generico, concentracion, id_forma) VALUES ($1, $2, $3) RETURNING id_medicamento",
+            data.nombre_generico, data.concentracion, data.id_forma
+        )
+        return {"id_medicamento": id_med, "mensaje": "Medicamento creado"}
+    except pg_exc.UniqueViolationError:
+        raise HTTPException(status_code=400, detail="Este medicamento ya existe.")
+
+
+@router.post("/lotes", status_code=201)
+async def crear_lote(
+    data: LoteInventarioCreate,
+    conn: Connection = Depends(get_conn),
+    _: dict = Depends(require_roles("admin", "farmaceutico")),
+):
+    try:
+        id_lote = await conn.fetchval(
+            "INSERT INTO Lote_Inventario (id_medicamento, numero_lote, fecha_caducidad, cantidad_stock) VALUES ($1, $2, $3::DATE, $4) RETURNING id_lote",
+            data.id_medicamento, data.numero_lote, data.fecha_caducidad, data.cantidad_stock
+        )
+        return {"id_lote": id_lote, "mensaje": "Lote registrado correctamente"}
+    except pg_exc.UniqueViolationError:
+        raise HTTPException(status_code=400, detail="El número de lote ya está registrado.")
 
 
 @router.post("/recetas", response_model=dict, status_code=201)

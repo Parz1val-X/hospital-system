@@ -9,7 +9,8 @@ import {
   MedicineBoxOutlined, CheckCircleOutlined, InfoCircleOutlined,
   FileDoneOutlined, ExclamationCircleOutlined, ShoppingCartOutlined
 } from '@ant-design/icons'
-import { alertasCaducidad, registrarDispensacion } from '../api/farmacia'
+import { alertasCaducidad, registrarDispensacion, obtenerMedicamentos, crearMedicamento, crearLote } from '../api/farmacia'
+import { listarPersonal } from '../api/personal'
 import RolGuard from '../components/RolGuard'
 
 const { Title, Text } = Typography
@@ -90,9 +91,135 @@ function AlertasCaducidad({ alertas, loading }) {
   )
 }
 
+function FormInventario() {
+  const [formMed] = Form.useForm()
+  const [formLote] = Form.useForm()
+  const [medicamentos, setMedicamentos] = useState([])
+  const [loading, setLoading] = useState(false)
+
+  const cargarMedicamentos = () => {
+    obtenerMedicamentos()
+      .then(r => setMedicamentos(r.data))
+      .catch(() => message.error('Error al cargar medicamentos'))
+  }
+
+  useEffect(() => {
+    cargarMedicamentos()
+  }, [])
+
+  const onGuardarMed = async () => {
+    try {
+      const v = await formMed.validateFields()
+      setLoading(true)
+      await crearMedicamento(v)
+      message.success('Medicamento registrado exitosamente')
+      formMed.resetFields()
+      cargarMedicamentos()
+    } catch (err) {
+      if (err?.errorFields) return
+      message.error(err.response?.data?.detail || 'Error al registrar medicamento')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const onGuardarLote = async () => {
+    try {
+      const v = await formLote.validateFields()
+      setLoading(true)
+      await crearLote(v)
+      message.success('Lote registrado exitosamente')
+      formLote.resetFields()
+    } catch (err) {
+      if (err?.errorFields) return
+      message.error(err.response?.data?.detail || 'Error al registrar lote')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <RolGuard
+      roles={['admin', 'farmaceutico']}
+      fallback={<Alert message="Acceso restringido a personal de farmacia" type="error" showIcon />}
+    >
+      <div className="fade-in">
+        <Row gutter={24}>
+          <Col xs={24} lg={12}>
+            <Card className="glass-card" title={<Text style={{ color: '#DAF1DE' }}>Registrar Nuevo Medicamento</Text>}>
+              <Form form={formMed} layout="vertical">
+                <Form.Item name="nombre_generico" label="Nombre Genérico" rules={[{ required: true }]}>
+                  <Input placeholder="Ej: Paracetamol" size="large" />
+                </Form.Item>
+                <Row gutter={16}>
+                  <Col span={12}>
+                    <Form.Item name="concentracion" label="Concentración" rules={[{ required: true }]}>
+                      <Input placeholder="Ej: 500mg" size="large" />
+                    </Form.Item>
+                  </Col>
+                  <Col span={12}>
+                    <Form.Item name="id_forma" label="Forma (ID)" rules={[{ required: true }]}>
+                      <InputNumber style={{ width: '100%' }} min={1} placeholder="Ej: 1" size="large" />
+                    </Form.Item>
+                  </Col>
+                </Row>
+                <Button type="primary" onClick={onGuardarMed} loading={loading} block
+                  style={{ background: 'linear-gradient(135deg, #235347, #163832)', borderColor: 'rgba(142, 182, 155, 0.2)' }}>
+                  Registrar Medicamento
+                </Button>
+              </Form>
+            </Card>
+          </Col>
+          <Col xs={24} lg={12}>
+            <Card className="glass-card" title={<Text style={{ color: '#DAF1DE' }}>Registrar Lote de Inventario</Text>}>
+              <Form form={formLote} layout="vertical">
+                <Form.Item name="id_medicamento" label="Medicamento" rules={[{ required: true }]}>
+                  <Select placeholder="Seleccione un medicamento" showSearch optionFilterProp="children" size="large">
+                    {medicamentos.map(m => (
+                      <Option key={m.id_medicamento} value={m.id_medicamento}>
+                        {m.nombre_generico} - {m.concentracion}
+                      </Option>
+                    ))}
+                  </Select>
+                </Form.Item>
+                <Row gutter={16}>
+                  <Col span={12}>
+                    <Form.Item name="numero_lote" label="Número de Lote" rules={[{ required: true }]}>
+                      <Input placeholder="Ej: LOTE-1234" size="large" />
+                    </Form.Item>
+                  </Col>
+                  <Col span={12}>
+                    <Form.Item name="cantidad_stock" label="Cantidad en Stock" rules={[{ required: true }]}>
+                      <InputNumber style={{ width: '100%' }} min={1} placeholder="Unidades" size="large" />
+                    </Form.Item>
+                  </Col>
+                </Row>
+                <Form.Item name="fecha_caducidad" label="Fecha de Caducidad" rules={[{ required: true }]}>
+                  <Input type="date" size="large" style={{ background: 'rgba(11, 43, 38, 0.5)', color: '#DAF1DE', borderColor: 'rgba(142, 182, 155, 0.2)' }} />
+                </Form.Item>
+                <Button type="primary" onClick={onGuardarLote} loading={loading} block
+                  style={{ background: 'linear-gradient(135deg, #235347, #163832)', borderColor: 'rgba(142, 182, 155, 0.2)' }}>
+                  Ingresar Lote
+                </Button>
+              </Form>
+            </Card>
+          </Col>
+        </Row>
+      </div>
+    </RolGuard>
+  )
+}
+
 function FormDispensacion() {
   const [form] = Form.useForm()
   const [saving, setSaving] = useState(false)
+  const [personal, setPersonal] = useState([])
+  const [lotes, setLotes] = useState([])
+
+  useEffect(() => {
+    listarPersonal().then(r => setPersonal(r.data)).catch(() => {})
+    alertasCaducidad(9999).then(r => setLotes(r.data)).catch(() => {})
+  }, [])
 
   const onGuardar = async () => {
     try {
@@ -109,6 +236,8 @@ function FormDispensacion() {
       })
       message.success('Dispensación registrada exitosamente')
       form.resetFields()
+      // Actualizar los lotes disponibles después de dispensar
+      alertasCaducidad(9999).then(r => setLotes(r.data))
     } catch (err) {
       if (err?.errorFields) return
       message.error(err.response?.data?.detail || 'Error al registrar dispensación')
@@ -141,14 +270,21 @@ function FormDispensacion() {
               <Form form={form} layout="vertical">
                 <Row gutter={16}>
                   <Col span={12}>
-                    <Form.Item name="id_receta" label="ID de Receta"
-                      rules={[{ required: true, message: 'Requerido' }]}>
+                    <Form.Item name="id_receta" label="N° de Receta Médica"
+                      rules={[{ required: true, message: 'Requerido' }]}
+                      tooltip="Ingrese el número o ID que figura en la receta impresa del paciente">
                       <InputNumber style={{ width: '100%' }} min={1} placeholder="Ej: 10542" size="large" />
                     </Form.Item>
                   </Col>
                   <Col span={12}>
-                    <Form.Item name="id_medico" label="Médico autorizante (ID)">
-                      <InputNumber style={{ width: '100%' }} min={1} placeholder="ID Médico (Opcional)" size="large" />
+                    <Form.Item name="id_medico" label="Médico Autorizante">
+                      <Select placeholder="Seleccionar Médico (Opcional)" allowClear showSearch optionFilterProp="children" size="large">
+                        {personal.map(p => (
+                          <Option key={p.id_personal} value={p.id_personal}>
+                            {p.nombres} {p.apellidos} - {p.licencia_profesional}
+                          </Option>
+                        ))}
+                      </Select>
                     </Form.Item>
                   </Col>
                 </Row>
@@ -171,9 +307,15 @@ function FormDispensacion() {
                     <div style={{ background: 'rgba(11, 43, 38, 0.3)', padding: 16, borderRadius: 12, border: '1px solid rgba(142, 182, 155, 0.08)' }}>
                       {fields.map(({ key, name, ...rest }) => (
                         <Space key={key} align="baseline" style={{ marginBottom: 12, display: 'flex', background: 'rgba(35, 83, 71, 0.1)', padding: '12px 16px', borderRadius: 8, border: '1px solid rgba(142, 182, 155, 0.1)' }}>
-                          <Form.Item {...rest} name={[name, 'id_lote']} label="Lote (ID)"
-                            rules={[{ required: true, message: 'Requerido' }]} style={{ marginBottom: 0 }}>
-                            <InputNumber placeholder="Ej: 42" min={1} style={{ width: 140 }} />
+                          <Form.Item {...rest} name={[name, 'id_lote']} label="Medicamento (Lote)"
+                            rules={[{ required: true, message: 'Requerido' }]} style={{ marginBottom: 0, flex: 1 }}>
+                            <Select placeholder="Buscar medicamento o lote..." showSearch optionFilterProp="children">
+                              {lotes.map(l => (
+                                <Option key={l.id_lote} value={l.id_lote} disabled={l.cantidad_stock <= 0}>
+                                  {l.nombre_generico} ({l.concentracion}) - Lote: {l.numero_lote} (Stock: {l.cantidad_stock})
+                                </Option>
+                              ))}
+                            </Select>
                           </Form.Item>
                           <Form.Item {...rest} name={[name, 'cantidad']} label="Cantidad"
                             rules={[{ required: true, message: 'Requerido' }]} style={{ marginBottom: 0 }}>
@@ -344,6 +486,15 @@ export default function Farmacia() {
             children: (
               <Card className="glass-card" style={{ borderTopLeftRadius: 0, padding: 0, background: 'transparent', border: 'none', boxShadow: 'none' }}>
                 <FormDispensacion />
+              </Card>
+            ),
+          },
+          {
+            key: 'inventario',
+            label: <span style={{ padding: '0 8px' }}><PlusOutlined /> Registrar Inventario</span>,
+            children: (
+              <Card className="glass-card" style={{ borderTopLeftRadius: 0, padding: 0, background: 'transparent', border: 'none', boxShadow: 'none' }}>
+                <FormInventario />
               </Card>
             ),
           },
